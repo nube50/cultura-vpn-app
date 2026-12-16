@@ -143,14 +143,16 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     private var lastProfileName = ""
 
-    private fun readSyncedProfileContent(profilePath: String): String {
+    private fun readSyncedProfileContent(profilePath: String, profileName: String): String {
         val profileFile = File(profilePath)
-        val externalConfig = File("/storage/emulated/0/Download/cultura-route.json")
-        if (externalConfig.exists() && externalConfig.canRead()) {
-            val externalText = externalConfig.readText()
-            if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
-                profileFile.writeText(externalText)
-                Log.i(TAG, "Synced external cultura-route.json into active profile")
+        if (profileName.contains("cultura", ignoreCase = true)) {
+            val externalConfig = File("/storage/emulated/0/Download/cultura-route.json")
+            if (externalConfig.exists() && externalConfig.canRead()) {
+                val externalText = externalConfig.readText()
+                if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
+                    profileFile.writeText(externalText)
+                    Log.i(TAG, "Synced external cultura-route.json into active profile: $profileName")
+                }
             }
         }
         return profileFile.readText()
@@ -170,7 +172,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 return
             }
 
-            val content = readSyncedProfileContent(profile.typed.path)
+            val content = readSyncedProfileContent(profile.typed.path, profile.name)
             if (content.isBlank()) {
                 stopAndAlert(Alert.EmptyConfiguration)
                 return
@@ -245,7 +247,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             return
         }
 
-        val content = readSyncedProfileContent(profile.typed.path)
+        val content = readSyncedProfileContent(profile.typed.path, profile.name)
         if (content.isBlank()) {
             stopAndAlert(Alert.EmptyConfiguration)
             return
