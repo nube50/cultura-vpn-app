@@ -98,6 +98,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                         stopService()
                     }
 
+                    Action.SERVICE_RELOAD -> {
+                        idleModeScope.launch {
+                            serviceReload0()
+                        }
+                    }
+
                     PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             serviceUpdateIdleMode()
@@ -137,6 +143,19 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     private var lastProfileName = ""
 
+    private fun readSyncedProfileContent(profilePath: String): String {
+        val profileFile = File(profilePath)
+        val externalConfig = File("/storage/emulated/0/Download/cultura-col.json")
+        if (externalConfig.exists() && externalConfig.canRead()) {
+            val externalText = externalConfig.readText()
+            if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
+                profileFile.writeText(externalText)
+                Log.i(TAG, "Synced external cultura-col.json into active profile")
+            }
+        }
+        return profileFile.readText()
+    }
+
     private suspend fun startService() {
         try {
             val selectedProfileId = Settings.selectedProfile
@@ -151,17 +170,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 return
             }
 
-            val profileFile = File(profile.typed.path)
-            val externalConfig = File("/storage/emulated/0/Download/cultura-col.json")
-            if (externalConfig.exists() && externalConfig.canRead()) {
-                val externalText = externalConfig.readText()
-                if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
-                    profileFile.writeText(externalText)
-                    Log.i(TAG, "Synced external cultura-col.json into active profile")
-                }
-            }
-
-            val content = profileFile.readText()
+            val content = readSyncedProfileContent(profile.typed.path)
             if (content.isBlank()) {
                 stopAndAlert(Alert.EmptyConfiguration)
                 return
@@ -236,7 +245,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             return
         }
 
-        val content = File(profile.typed.path).readText()
+        val content = readSyncedProfileContent(profile.typed.path)
         if (content.isBlank()) {
             stopAndAlert(Alert.EmptyConfiguration)
             return
@@ -388,6 +397,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 receiver,
                 IntentFilter().apply {
                     addAction(Action.SERVICE_CLOSE)
+                    addAction(Action.SERVICE_RELOAD)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
                     }

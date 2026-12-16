@@ -51,7 +51,7 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
 
     private val notificationBuilder by lazy {
         NotificationCompat.Builder(service, notificationChannel).setShowWhen(false).setOngoing(true)
-            .setContentTitle("sing-box").setOnlyAlertOnce(true)
+            .setContentTitle("CulturaVPN").setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_menu)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(
@@ -66,6 +66,18 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
                 ),
             )
             .setPriority(NotificationCompat.PRIORITY_LOW).apply {
+                addAction(
+                    NotificationCompat.Action.Builder(
+                        0,
+                        "Recargar",
+                        PendingIntent.getBroadcast(
+                            service,
+                            1,
+                            Intent(Action.SERVICE_RELOAD).setPackage(service.packageName),
+                            flags,
+                        ),
+                    ).build(),
+                )
                 addAction(
                     NotificationCompat.Action.Builder(
                         0,
@@ -94,7 +106,7 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
         service.startForeground(
             notificationId,
             notificationBuilder
-                .setContentTitle(lastProfileName.takeIf { it.isNotBlank() } ?: "sing-box")
+                .setContentTitle(lastProfileName.takeIf { it.isNotBlank() } ?: "CulturaVPN")
                 .setContentText(service.getString(contentTextId)).build(),
         )
     }

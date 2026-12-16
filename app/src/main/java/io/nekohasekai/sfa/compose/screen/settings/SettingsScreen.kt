@@ -86,6 +86,45 @@ fun SettingsScreen(navController: NavController) {
                 bottom = scaffoldPadding.calculateBottomPadding() + 8.dp,
             ),
     ) {
+        // CulturaVPN Apps Manager
+        Card(
+            modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            ListItem(
+                headlineContent = { Text("CulturaVPN · Control de Apps") },
+                supportingContent = { Text("Elegir Túnel, Directo o Bloqueado") },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Outlined.FilterAlt,
+                        contentDescription = null,
+                    )
+                },
+                modifier =
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        context.startActivity(
+                            android.content.Intent(
+                                context,
+                                io.nekohasekai.sfa.compose.CulturaAppsActivity::class.java,
+                            ),
+                        )
+                    },
+                colors =
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                ),
+            )
+        }
+
         // General Settings Group
         Card(
             modifier =
