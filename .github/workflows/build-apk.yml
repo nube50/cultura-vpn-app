@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout CulturaVPN
         uses: actions/checkout@v4
@@ -105,3 +107,11 @@ jobs:
           name: CulturaVPN-arm64-apk
           path: app/build/outputs/apk/other/release/*arm64-v8a*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/other/release/*arm64-v8a*.apk | head -n 1)
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "CulturaVPN Latest" --notes "CulturaVPN arm64-v8a release"
+          gh release upload latest "$APK_FILE" --clobber

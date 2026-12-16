@@ -145,12 +145,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     private fun readSyncedProfileContent(profilePath: String): String {
         val profileFile = File(profilePath)
-        val externalConfig = File("/storage/emulated/0/Download/cultura-col.json")
+        val externalConfig = File("/storage/emulated/0/Download/cultura-route.json")
         if (externalConfig.exists() && externalConfig.canRead()) {
             val externalText = externalConfig.readText()
             if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
                 profileFile.writeText(externalText)
-                Log.i(TAG, "Synced external cultura-col.json into active profile")
+                Log.i(TAG, "Synced external cultura-route.json into active profile")
             }
         }
         return profileFile.readText()

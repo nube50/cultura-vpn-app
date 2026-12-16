@@ -62,7 +62,7 @@ private data class InstalledAppEntry(
 
 class CulturaAppsActivity : AppCompatActivity() {
     companion object {
-        private const val CONFIG_PATH = "/storage/emulated/0/Download/cultura-col.json"
+        private const val CONFIG_PATH = "/storage/emulated/0/Download/cultura-route.json"
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
