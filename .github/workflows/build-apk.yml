@@ -44,6 +44,12 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null || true
           "$SDKMGR" --install "ndk;28.0.13004108"
 
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ steps.ver.outputs.go_version }}
+
       - name: Build libbox.aar (arm64)
         working-directory: sing-box-core
         env:
@@ -56,6 +62,7 @@ jobs:
 
       - name: Generate signing keystore
         run: |
+          rm -f app/release.keystore
           keytool -genkeypair -v -keystore app/release.keystore -alias cultura \
             -keyalg RSA -keysize 2048 -validity 3650 \
             -storepass culturavpn2026 -keypass culturavpn2026 \
