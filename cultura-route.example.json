@@ -1,0 +1,138 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "tag": "dns-proxy",
+        "type": "https",
+        "server": "1.1.1.1",
+        "detour": "proxy"
+      },
+      {
+        "tag": "dns-direct",
+        "type": "local"
+      }
+    ],
+    "rules": [
+      {
+        "package_name": [
+          "app.morphe.manager",
+          "com.android.chrome",
+          "com.apkpure.aegon",
+          "com.beint.zangi",
+          "com.google.android.inputmethod.latin",
+          "com.nequi.MobileApp",
+          "com.redarbor.computrabajo",
+          "com.termux",
+          "com.whatsapp",
+          "com.zhiliaoapp.musically",
+          "mark.via.gp",
+          "net.thunderbird.android",
+          "org.fdroid.fdroid",
+          "org.thunderdog.challegram"
+        ],
+        "action": "route",
+        "server": "dns-proxy"
+      },
+      {
+        "package_name": [
+          "net.darktunnel.app"
+        ],
+        "action": "route",
+        "server": "dns-direct"
+      },
+      {
+        "action": "reject"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30"
+      ],
+      "auto_route": true,
+      "strict_route": true
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "proxy",
+      "server": "x.culturaagentica.com",
+      "server_port": 443,
+      "uuid": "YOUR_UUID",
+      "connect_timeout": "8s",
+      "tcp_keep_alive": "30s",
+      "tcp_keep_alive_interval": "15s",
+      "tls": {
+        "enabled": true,
+        "server_name": "m.nequi.co",
+        "insecure": true,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/culturavpn",
+        "headers": {
+          "Host": "firebaselogging-pa.googleapis.com"
+        }
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "inbound": "tun-in",
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "package_name": [
+          "app.morphe.manager",
+          "com.android.chrome",
+          "com.apkpure.aegon",
+          "com.beint.zangi",
+          "com.google.android.inputmethod.latin",
+          "com.nequi.MobileApp",
+          "com.redarbor.computrabajo",
+          "com.termux",
+          "com.whatsapp",
+          "com.zhiliaoapp.musically",
+          "mark.via.gp",
+          "net.thunderbird.android",
+          "org.fdroid.fdroid",
+          "org.thunderdog.challegram"
+        ],
+        "outbound": "proxy"
+      },
+      {
+        "package_name": [
+          "net.darktunnel.app"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "action": "reject"
+      }
+    ],
+    "default_domain_resolver": "dns-direct",
+    "auto_detect_interface": true
+  }
+}

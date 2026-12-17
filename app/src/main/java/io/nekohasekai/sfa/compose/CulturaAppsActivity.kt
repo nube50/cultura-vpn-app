@@ -43,7 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sfa.constant.Action
+import io.nekohasekai.sfa.utils.CulturaConfigSync
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -62,13 +68,26 @@ private data class InstalledAppEntry(
 
 class CulturaAppsActivity : AppCompatActivity() {
     companion object {
-        private const val CONFIG_PATH = "/storage/emulated/0/Download/cultura-route.json"
+        private const val CONFIG_PATH = CulturaConfigSync.EXTERNAL_CONFIG_PATH
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        runBlocking(Dispatchers.IO) {
+            val activeProfile = CulturaConfigSync.findActiveCulturaProfile()
+            if (activeProfile != null) {
+                CulturaConfigSync.syncAndRead(
+                    this@CulturaAppsActivity,
+                    activeProfile.typed.path,
+                    activeProfile.name,
+                )
+            } else {
+                CulturaConfigSync.ensureExternalConfigExists(this@CulturaAppsActivity)
+            }
+        }
 
         val configFile = File(CONFIG_PATH)
         val initialProxy = linkedSetOf<String>()
@@ -80,16 +99,18 @@ class CulturaAppsActivity : AppCompatActivity() {
         } else {
             runCatching {
                 val root = JSONObject(configFile.readText())
-                val routeRules = root.getJSONObject("route").getJSONArray("rules")
-                for (i in 0 until routeRules.length()) {
-                    val rule = routeRules.optJSONObject(i) ?: continue
-                    val pkgs = rule.optJSONArray("package_name") ?: continue
-                    val out = rule.optString("outbound")
-                    for (j in 0 until pkgs.length()) {
-                        val p = pkgs.optString(j)
-                        if (p.isNotBlank()) {
-                            if (out == "proxy") initialProxy.add(p)
-                            else if (out == "direct") initialDirect.add(p)
+                val routeRules = root.optJSONObject("route")?.optJSONArray("rules")
+                if (routeRules != null) {
+                    for (i in 0 until routeRules.length()) {
+                        val rule = routeRules.optJSONObject(i) ?: continue
+                        val pkgs = rule.optJSONArray("package_name") ?: continue
+                        val out = rule.optString("outbound")
+                        for (j in 0 until pkgs.length()) {
+                            val p = pkgs.optString(j)
+                            if (p.isNotBlank()) {
+                                if (out == "proxy") initialProxy.add(p)
+                                else if (out == "direct") initialDirect.add(p)
+                            }
                         }
                     }
                 }
@@ -154,7 +175,7 @@ class CulturaAppsActivity : AppCompatActivity() {
                         if (loadError == null) {
                             FloatingActionButton(
                                 onClick = {
-                                    saveAndReload(configFile, modes)
+                                    saveAndReload(configFile, modes.toMap())
                                 },
                             ) {
                                 Icon(Icons.Filled.Check, contentDescription = "Guardar y recargar")
@@ -214,49 +235,139 @@ class CulturaAppsActivity : AppCompatActivity() {
         }
     }
 
+    private fun List<String>.toJsonArray(): JSONArray = JSONArray().apply {
+        forEach { put(it) }
+    }
+
+    private fun rebuildRulesWithoutEmptyArrays(
+        originalRules: JSONArray,
+        isManagedRule: (JSONObject) -> Boolean,
+        buildManagedRules: () -> List<JSONObject>,
+    ): JSONArray {
+        val preserved = mutableListOf<Any>()
+        for (i in 0 until originalRules.length()) {
+            val item = originalRules.opt(i) ?: continue
+            val obj = item as? JSONObject
+            if (obj != null && isManagedRule(obj)) {
+                continue
+            }
+            preserved.add(item)
+        }
+
+        val rejectIndex = preserved.indexOfLast { item ->
+            val obj = item as? JSONObject
+            obj != null && obj.optString("action") == "reject" && !obj.has("package_name")
+        }
+        val insertIndex = if (rejectIndex >= 0) rejectIndex else preserved.size
+
+        val rebuilt = JSONArray()
+        for (i in 0 until insertIndex) {
+            rebuilt.put(preserved[i])
+        }
+        buildManagedRules().forEach { rebuilt.put(it) }
+        for (i in insertIndex until preserved.size) {
+            rebuilt.put(preserved[i])
+        }
+        return rebuilt
+    }
+
     private fun saveAndReload(configFile: File, modes: Map<String, AppRouteMode>) {
-        runCatching {
-            val root = JSONObject(configFile.readText())
-            val proxyArr = JSONArray()
-            val directArr = JSONArray()
-            modes.entries.sortedBy { it.key }.forEach { (pkg, mode) ->
-                when (mode) {
-                    AppRouteMode.PROXY -> proxyArr.put(pkg)
-                    AppRouteMode.DIRECT -> directArr.put(pkg)
-                    AppRouteMode.BLOCKED -> Unit
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val root = JSONObject(configFile.readText())
+                val proxyList = mutableListOf<String>()
+                val directList = mutableListOf<String>()
+                modes.entries.sortedBy { it.key }.forEach { (pkg, mode) ->
+                    when (mode) {
+                        AppRouteMode.PROXY -> proxyList.add(pkg)
+                        AppRouteMode.DIRECT -> directList.add(pkg)
+                        AppRouteMode.BLOCKED -> Unit
+                    }
                 }
+
+                root.optJSONObject("dns")?.let { dnsObj ->
+                    val dnsRules = dnsObj.optJSONArray("rules") ?: JSONArray()
+                    val rebuiltDns = rebuildRulesWithoutEmptyArrays(
+                        originalRules = dnsRules,
+                        isManagedRule = { r ->
+                            r.has("package_name") && r.optString("server") in setOf("dns-proxy", "dns-direct")
+                        },
+                        buildManagedRules = {
+                            buildList {
+                                if (proxyList.isNotEmpty()) {
+                                    add(
+                                        JSONObject()
+                                            .put("package_name", proxyList.toJsonArray())
+                                            .put("action", "route")
+                                            .put("server", "dns-proxy"),
+                                    )
+                                }
+                                if (directList.isNotEmpty()) {
+                                    add(
+                                        JSONObject()
+                                            .put("package_name", directList.toJsonArray())
+                                            .put("action", "route")
+                                            .put("server", "dns-direct"),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    dnsObj.put("rules", rebuiltDns)
+                }
+
+                root.optJSONObject("route")?.let { routeObj ->
+                    val routeRules = routeObj.optJSONArray("rules") ?: JSONArray()
+                    val rebuiltRoute = rebuildRulesWithoutEmptyArrays(
+                        originalRules = routeRules,
+                        isManagedRule = { r ->
+                            r.has("package_name") && r.optString("outbound") in setOf("proxy", "direct")
+                        },
+                        buildManagedRules = {
+                            buildList {
+                                if (proxyList.isNotEmpty()) {
+                                    add(
+                                        JSONObject()
+                                            .put("package_name", proxyList.toJsonArray())
+                                            .put("outbound", "proxy"),
+                                    )
+                                }
+                                if (directList.isNotEmpty()) {
+                                    add(
+                                        JSONObject()
+                                            .put("package_name", directList.toJsonArray())
+                                            .put("outbound", "direct"),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    routeObj.put("rules", rebuiltRoute)
+                }
+
+                val outputText = root.toString(2) + "\n"
+                configFile.writeText(outputText)
+                CulturaConfigSync.syncExternalToActiveCulturaProfile(outputText)
+                Pair(proxyList.size, directList.size)
             }
 
-            val dnsRules = root.getJSONObject("dns").getJSONArray("rules")
-            for (i in 0 until dnsRules.length()) {
-                val r = dnsRules.optJSONObject(i) ?: continue
-                if (!r.has("package_name")) continue
-                when (r.optString("server")) {
-                    "dns-proxy" -> r.put("package_name", proxyArr)
-                    "dns-direct" -> r.put("package_name", directArr)
+            withContext(Dispatchers.Main) {
+                result.onSuccess { (proxyCount, directCount) ->
+                    sendBroadcast(Intent(Action.SERVICE_RELOAD).setPackage(packageName))
+                    Toast.makeText(
+                        this@CulturaAppsActivity,
+                        "Guardado ($proxyCount túnel, $directCount directo) y recargando...",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    finish()
+                }.onFailure {
+                    Toast.makeText(
+                        this@CulturaAppsActivity,
+                        "Error guardando: ${it.message}",
+                        Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
-
-            val routeRules = root.getJSONObject("route").getJSONArray("rules")
-            for (i in 0 until routeRules.length()) {
-                val r = routeRules.optJSONObject(i) ?: continue
-                if (!r.has("package_name")) continue
-                when (r.optString("outbound")) {
-                    "proxy" -> r.put("package_name", proxyArr)
-                    "direct" -> r.put("package_name", directArr)
-                }
-            }
-
-            configFile.writeText(root.toString(2) + "\n")
-            sendBroadcast(Intent(Action.SERVICE_RELOAD).setPackage(packageName))
-            Toast.makeText(
-                this,
-                "Guardado (${proxyArr.length()} túnel, ${directArr.length()} directo) y recargando...",
-                Toast.LENGTH_SHORT,
-            ).show()
-            finish()
-        }.onFailure {
-            Toast.makeText(this, "Error guardando: ${it.message}", Toast.LENGTH_LONG).show()
         }
     }
 }

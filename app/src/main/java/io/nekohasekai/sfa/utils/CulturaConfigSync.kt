@@ -1,0 +1,254 @@
+package io.nekohasekai.sfa.utils
+
+import android.content.Context
+import android.util.Log
+import io.nekohasekai.sfa.database.Profile
+import io.nekohasekai.sfa.database.ProfileManager
+import io.nekohasekai.sfa.database.Settings
+import io.nekohasekai.sfa.database.TypedProfile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+object CulturaConfigSync {
+    private const val TAG = "CulturaConfigSync"
+
+    const val EXTERNAL_CONFIG_PATH = "/storage/emulated/0/Download/cultura-route.json"
+    const val ASSET_CONFIG_NAME = "cultura-route.json"
+    const val DEFAULT_PROFILE_NAME = "CulturaVPN"
+
+    private val defaultProfileMutex = Mutex()
+
+    fun isCulturaProfile(name: String): Boolean = name.contains("cultura", ignoreCase = true)
+
+    fun externalConfigFile(): File = File(EXTERNAL_CONFIG_PATH)
+
+    fun readDefaultTemplate(context: Context): String =
+        context.assets.open(ASSET_CONFIG_NAME).bufferedReader().use { it.readText() }
+
+    private fun isEffectivelyEmpty(text: String?): Boolean {
+        if (text == null) return true
+        val trimmed = text.trim()
+        return trimmed.isEmpty() || trimmed == "{}"
+    }
+
+    private fun canWriteExternal(externalFile: File): Boolean {
+        val parent = externalFile.parentFile ?: return false
+        if (!parent.exists()) {
+            parent.mkdirs()
+        }
+        return if (externalFile.exists()) {
+            externalFile.canWrite()
+        } else {
+            parent.exists() && parent.canWrite()
+        }
+    }
+
+    private fun alignInternalToExternalTimestamp(externalFile: File, internalFile: File) {
+        runCatching {
+            val externalTs = externalFile.lastModified()
+            if (externalTs > 0L && internalFile.exists()) {
+                internalFile.setLastModified(externalTs)
+            }
+        }
+    }
+
+    fun ensureExternalConfigExists(context: Context, fallbackProfileFile: File? = null): Boolean = runCatching {
+        val externalFile = externalConfigFile()
+        if (externalFile.exists()) {
+            return@runCatching true
+        }
+        if (!canWriteExternal(externalFile)) {
+            return@runCatching false
+        }
+
+        val fallbackText = fallbackProfileFile
+            ?.takeIf { it.exists() && it.canRead() }
+            ?.let { runCatching { it.readText() }.getOrNull() }
+            ?.takeIf { !isEffectivelyEmpty(it) }
+
+        val content = fallbackText ?: readDefaultTemplate(context)
+        externalFile.writeText(content)
+        if (fallbackText != null && fallbackProfileFile != null) {
+            alignInternalToExternalTimestamp(externalFile, fallbackProfileFile)
+        }
+        Log.i(TAG, "Created external config at $EXTERNAL_CONFIG_PATH")
+        true
+    }.onFailure {
+        Log.w(TAG, "Unable to create external config: ${it.message}")
+    }.getOrDefault(false)
+
+    fun syncAndRead(context: Context, profilePath: String, profileName: String): String {
+        val profileFile = File(profilePath)
+        if (!isCulturaProfile(profileName)) {
+            return if (profileFile.exists()) profileFile.readText() else ""
+        }
+
+        profileFile.parentFile?.mkdirs()
+        ensureExternalConfigExists(context, profileFile)
+
+        val externalFile = externalConfigFile()
+        val externalText = runCatching {
+            if (externalFile.exists() && externalFile.canRead()) {
+                externalFile.readText()
+            } else {
+                null
+            }
+        }.onFailure {
+            Log.w(TAG, "Unable to read external config: ${it.message}")
+        }.getOrNull()
+
+        val internalText = runCatching {
+            if (profileFile.exists() && profileFile.canRead()) {
+                profileFile.readText()
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        if (!externalText.isNullOrBlank()) {
+            if (isEffectivelyEmpty(internalText)) {
+                profileFile.writeText(externalText)
+                alignInternalToExternalTimestamp(externalFile, profileFile)
+                Log.i(TAG, "Initialized internal profile '$profileName' from external cultura-route.json")
+                return externalText
+            }
+            if (internalText != externalText) {
+                val externalTime = externalFile.lastModified()
+                val internalTime = profileFile.lastModified()
+                return if (externalTime > internalTime) {
+                    profileFile.writeText(externalText)
+                    alignInternalToExternalTimestamp(externalFile, profileFile)
+                    Log.i(TAG, "Synced external cultura-route.json -> internal profile '$profileName'")
+                    externalText
+                } else {
+                    val safeInternal = internalText ?: ""
+                    runCatching {
+                        if (canWriteExternal(externalFile)) {
+                            externalFile.writeText(safeInternal)
+                            alignInternalToExternalTimestamp(externalFile, profileFile)
+                            Log.i(TAG, "Synced internal profile '$profileName' -> external cultura-route.json")
+                        }
+                    }.onFailure {
+                        Log.w(TAG, "Unable to write internal profile to external config: ${it.message}")
+                    }
+                    safeInternal
+                }
+            }
+            return internalText ?: ""
+        }
+
+        if (isEffectivelyEmpty(internalText)) {
+            val template = runCatching { readDefaultTemplate(context) }.getOrDefault("")
+            if (template.isNotBlank()) {
+                profileFile.writeText(template)
+                Log.i(TAG, "Initialized internal profile '$profileName' from asset template")
+                return template
+            }
+        }
+        return internalText ?: ""
+    }
+
+    fun writeToExternalIfCultura(profileName: String, content: String, profileFile: File? = null): Boolean {
+        if (!isCulturaProfile(profileName)) return false
+        return runCatching {
+            val externalFile = externalConfigFile()
+            if (!canWriteExternal(externalFile)) {
+                return@runCatching false
+            }
+            externalFile.writeText(content)
+            if (profileFile != null && profileFile.exists()) {
+                alignInternalToExternalTimestamp(externalFile, profileFile)
+            }
+            Log.i(TAG, "Synced internal editor save of '$profileName' -> $EXTERNAL_CONFIG_PATH")
+            true
+        }.onFailure {
+            Log.w(TAG, "Unable to write external config from editor: ${it.message}")
+        }.getOrDefault(false)
+    }
+
+    suspend fun findActiveCulturaProfile(): Profile? {
+        val selectedId = Settings.selectedProfile
+        if (selectedId != -1L) {
+            val selected = ProfileManager.get(selectedId)
+            if (selected != null && isCulturaProfile(selected.name)) {
+                return selected
+            }
+        }
+        return ProfileManager.list().firstOrNull { isCulturaProfile(it.name) }
+    }
+
+    suspend fun syncExternalToActiveCulturaProfile(content: String): Boolean = runCatching {
+        val profile = findActiveCulturaProfile() ?: return@runCatching false
+        val profileFile = File(profile.typed.path)
+        profileFile.parentFile?.mkdirs()
+        profileFile.writeText(content)
+        val externalFile = externalConfigFile()
+        if (externalFile.exists()) {
+            alignInternalToExternalTimestamp(externalFile, profileFile)
+        }
+        Log.i(TAG, "Synced external config -> active internal profile '${profile.name}'")
+        true
+    }.onFailure {
+        Log.w(TAG, "Unable to sync external config to internal profile: ${it.message}")
+    }.getOrDefault(false)
+
+    suspend fun ensureDefaultProfileExists(context: Context) = defaultProfileMutex.withLock {
+        runCatching {
+            if (ProfileManager.list().isNotEmpty()) {
+                return@runCatching
+            }
+
+            val externalFile = externalConfigFile()
+            val externalText = runCatching {
+                if (externalFile.exists() && externalFile.canRead()) {
+                    externalFile.readText()
+                } else {
+                    null
+                }
+            }.getOrNull()?.takeIf { !isEffectivelyEmpty(it) }
+
+            val initialContent = externalText ?: readDefaultTemplate(context)
+
+            val fileID = ProfileManager.nextFileID()
+            val configDirectory = File(context.filesDir, "configs").also { it.mkdirs() }
+            val configFile = File(configDirectory, "$fileID.json")
+            configFile.writeText(initialContent)
+
+            if (externalText != null) {
+                alignInternalToExternalTimestamp(externalFile, configFile)
+            } else {
+                ensureExternalConfigExists(context, configFile)
+            }
+
+            val typedProfile = TypedProfile().apply {
+                type = TypedProfile.Type.Local
+                path = configFile.path
+            }
+            val profile = Profile(
+                name = DEFAULT_PROFILE_NAME,
+                typed = typedProfile,
+            ).apply {
+                userOrder = ProfileManager.nextOrder()
+            }
+
+            ProfileManager.create(profile, andSelect = true)
+            Log.i(TAG, "Created default profile '$DEFAULT_PROFILE_NAME' (id=${profile.id})")
+        }.onFailure {
+            Log.w(TAG, "Failed to ensure default CulturaVPN profile: ${it.message}")
+        }
+    }
+
+    fun getInitialContentForNewCulturaProfile(context: Context): String {
+        val externalFile = externalConfigFile()
+        val externalText = runCatching {
+            if (externalFile.exists() && externalFile.canRead()) {
+                externalFile.readText()
+            } else {
+                null
+            }
+        }.getOrNull()?.takeIf { !isEffectivelyEmpty(it) }
+
+        return externalText ?: readDefaultTemplate(context)
+    }
+}

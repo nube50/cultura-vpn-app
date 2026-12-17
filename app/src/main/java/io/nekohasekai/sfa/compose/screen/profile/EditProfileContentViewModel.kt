@@ -11,6 +11,7 @@ import io.nekohasekai.sfa.compat.ProfileCodeEditor
 import io.nekohasekai.sfa.compat.ProfileEditorColors
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
+import io.nekohasekai.sfa.utils.CulturaConfigSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -159,8 +160,12 @@ class EditProfileContentViewModel(private val profileId: Long, initialIsReadOnly
                         ?: throw IllegalArgumentException(Application.application.getString(R.string.error_profile_not_found))
                 profile = loadedProfile
 
-                // Just load the content, we already have profile metadata from Intent
-                val content = File(loadedProfile.typed.path).readText()
+                // Sync cultura* profiles before loading so editor sees latest config
+                val content = CulturaConfigSync.syncAndRead(
+                    Application.application,
+                    loadedProfile.typed.path,
+                    loadedProfile.name,
+                )
 
                 withContext(Dispatchers.Main) {
                     editor?.setText(content)
@@ -194,9 +199,11 @@ class EditProfileContentViewModel(private val profileId: Long, initialIsReadOnly
                         editor?.getText() ?: ""
                     }
 
-                // Save to file without validation
+                // Save to file without validation and mirror to external cultura-route.json if applicable
                 profile?.let { p ->
-                    File(p.typed.path).writeText(currentContent)
+                    val profileFile = File(p.typed.path)
+                    profileFile.writeText(currentContent)
+                    CulturaConfigSync.writeToExternalIfCultura(p.name, currentContent, profileFile)
                 }
 
                 _uiState.update {

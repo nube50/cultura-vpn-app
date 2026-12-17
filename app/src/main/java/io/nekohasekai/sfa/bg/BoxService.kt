@@ -37,6 +37,7 @@ import io.nekohasekai.sfa.database.ProfileManager
 import io.nekohasekai.sfa.database.Settings
 import io.nekohasekai.sfa.ktx.hasPermission
 import io.nekohasekai.sfa.utils.AppLanguage
+import io.nekohasekai.sfa.utils.CulturaConfigSync
 import io.nekohasekai.sfa.vendor.Vendor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -50,7 +51,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class BoxService(private val service: Service, private val platformInterface: PlatformInterface) : CommandServerHandler {
     companion object {
@@ -143,20 +143,8 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     private var lastProfileName = ""
 
-    private fun readSyncedProfileContent(profilePath: String, profileName: String): String {
-        val profileFile = File(profilePath)
-        if (profileName.contains("cultura", ignoreCase = true)) {
-            val externalConfig = File("/storage/emulated/0/Download/cultura-route.json")
-            if (externalConfig.exists() && externalConfig.canRead()) {
-                val externalText = externalConfig.readText()
-                if (externalText.isNotBlank() && (!profileFile.exists() || profileFile.readText() != externalText)) {
-                    profileFile.writeText(externalText)
-                    Log.i(TAG, "Synced external cultura-route.json into active profile: $profileName")
-                }
-            }
-        }
-        return profileFile.readText()
-    }
+    private fun readSyncedProfileContent(profilePath: String, profileName: String): String =
+        CulturaConfigSync.syncAndRead(service, profilePath, profileName)
 
     private suspend fun startService() {
         try {

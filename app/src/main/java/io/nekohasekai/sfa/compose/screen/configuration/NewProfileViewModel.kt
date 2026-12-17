@@ -10,6 +10,7 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
 import io.nekohasekai.sfa.database.TypedProfile
+import io.nekohasekai.sfa.utils.CulturaConfigSync
 import io.nekohasekai.sfa.utils.HTTPClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -242,7 +243,13 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         // Get config content
         val configContent =
             when (state.profileSource) {
-                ProfileSource.CreateNew -> "{}"
+                ProfileSource.CreateNew -> {
+                    if (CulturaConfigSync.isCulturaProfile(state.name)) {
+                        CulturaConfigSync.getInitialContentForNewCulturaProfile(context)
+                    } else {
+                        "{}"
+                    }
+                }
                 ProfileSource.Import -> {
                     if (state.qrsData != null) {
                         decodeProfileContent(state.qrsData).config
@@ -270,6 +277,9 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         // Validate config
         checkConfig(configContent)
         configFile.writeText(configContent)
+        if (CulturaConfigSync.isCulturaProfile(state.name)) {
+            CulturaConfigSync.ensureExternalConfigExists(context, configFile)
+        }
 
         // Create profile in database and select it
         ProfileManager.create(profile, andSelect = true)

@@ -84,14 +84,28 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Generate signing keystore
+      - name: Setup signing keystore
+        env:
+          CULTURA_KEYSTORE_BASE64: ${{ secrets.CULTURA_KEYSTORE_BASE64 }}
+          CULTURA_KEYSTORE_PASS: ${{ secrets.CULTURA_KEYSTORE_PASS }}
+          CULTURA_KEY_ALIAS: ${{ secrets.CULTURA_KEY_ALIAS }}
+          CULTURA_KEY_PASS: ${{ secrets.CULTURA_KEY_PASS }}
         run: |
           rm -f app/release.keystore
-          keytool -genkeypair -v -keystore app/release.keystore -alias cultura \
-            -keyalg RSA -keysize 2048 -validity 3650 \
-            -storepass culturavpn2026 -keypass culturavpn2026 \
-            -dname "CN=CulturaVPN, O=Cultura, C=CO"
-          PROPS=$(printf "KEYSTORE_PASS=culturavpn2026\nALIAS_NAME=cultura\nALIAS_PASS=culturavpn2026\n" | base64 -w0)
+          if [ -n "$CULTURA_KEYSTORE_BASE64" ]; then
+            echo "Using fixed signing keystore from GitHub Secrets"
+            printf '%s' "$CULTURA_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > app/release.keystore
+            PROPS=$(printf "KEYSTORE_PASS=%s\nALIAS_NAME=%s\nALIAS_PASS=%s\n" \
+              "$CULTURA_KEYSTORE_PASS" "$CULTURA_KEY_ALIAS" "$CULTURA_KEY_PASS" | base64 -w0)
+          else
+            echo "CULTURA_KEYSTORE_BASE64 not set; generating fallback keystore"
+            keytool -genkeypair -v -keystore app/release.keystore -alias cultura \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass culturavpn2026 -keypass culturavpn2026 \
+              -dname "CN=CulturaVPN, O=Cultura, C=CO"
+            PROPS=$(printf "KEYSTORE_PASS=culturavpn2026\nALIAS_NAME=cultura\nALIAS_PASS=culturavpn2026\n" | base64 -w0)
+          fi
+          echo "::add-mask::$PROPS"
           echo "LOCAL_PROPERTIES=$PROPS" >> "$GITHUB_ENV"
 
       - name: Build CulturaVPN arm64 APK
@@ -114,4 +128,4 @@ jobs:
         run: |
           APK_FILE=$(ls app/build/outputs/apk/other/release/*arm64-v8a*.apk | head -n 1)
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "CulturaVPN Latest" --notes "CulturaVPN arm64-v8a release"
-          gh release upload latest "$APK_FILE" --clobber
+          gh release upload latest "$APK_FILE" cultura-route.example.json --clobber

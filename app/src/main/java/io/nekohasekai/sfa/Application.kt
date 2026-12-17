@@ -25,6 +25,7 @@ import io.nekohasekai.sfa.constant.Bugs
 import io.nekohasekai.sfa.database.Settings
 import io.nekohasekai.sfa.utils.AppLanguage
 import io.nekohasekai.sfa.utils.AppLifecycleObserver
+import io.nekohasekai.sfa.utils.CulturaConfigSync
 import io.nekohasekai.sfa.utils.HookModuleUpdateNotifier
 import io.nekohasekai.sfa.utils.HookStatusClient
 import io.nekohasekai.sfa.utils.PrivilegeSettingsClient
@@ -62,6 +63,7 @@ class Application : Application() {
         @Suppress("OPT_IN_USAGE")
         GlobalScope.launch(Dispatchers.IO) {
             Settings.dataStore.initialize()
+            CulturaConfigSync.ensureDefaultProfileExists(this@Application)
             HookStatusClient.register(this@Application)
             PrivilegeSettingsClient.register(this@Application)
             PackageQueryManager.registerListeners()
