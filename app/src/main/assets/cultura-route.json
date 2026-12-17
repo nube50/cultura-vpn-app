@@ -18,6 +18,105 @@
     ],
     "rules": [
       {
+        "domain_suffix": [
+          "play.googleapis.com",
+          "play-fe.googleapis.com",
+          "play-lh.googleusercontent.com",
+          "firebaselogging.googleapis.com",
+          "firebaselogging-pa.googleapis.com",
+          "firebaseinstallations.googleapis.com",
+          "crashlyticsreports-pa.googleapis.com",
+          "telemetry.googleapis.com",
+          "clientmetrics-pa.googleapis.com",
+          "safebrowsing.googleapis.com",
+          "google-analytics.com",
+          "analytics.google.com",
+          "googletagmanager.com",
+          "googlesyndication.com",
+          "googleadservices.com",
+          "adservice.google.com",
+          "doubleclick.net",
+          "app-measurement.com",
+          "metrics.gstatic.com",
+          "connectivitycheck.gstatic.com",
+          "mtalk.google.com",
+          "android.clients.google.com",
+          "gvt1.com",
+          "gvt2.com",
+          "clientservices.googleapis.com",
+          "optimizationguide-pa.googleapis.com",
+          "update.googleapis.com",
+          "appsflyer.com",
+          "adjust.com",
+          "branch.io",
+          "applovin.com",
+          "unityads.unity3d.com",
+          "vungle.com",
+          "mbridge.com",
+          "pangle-global.com",
+          "analytics.tiktok.com",
+          "ads.tiktok.com",
+          "log-va.tiktokv.com",
+          "mon-va.tiktokv.com",
+          "log16-normal-useast1a.tiktokv.com",
+          "dit.whatsapp.net",
+          "sentry.io",
+          "bugsnag.com"
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "package_name": [
+              "com.apkpure.aegon"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "apkpure.com",
+              "apkpure.net",
+              "apkpure.org",
+              "winudf.com",
+              "cdnpure.com",
+              "pureapk.com"
+            ],
+            "invert": true
+          }
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "package_name": [
+              "com.google.android.inputmethod.latin"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "speech.googleapis.com",
+              "speechs3proto2-pa.googleapis.com",
+              "translate.googleapis.com",
+              "translate.google.com",
+              "tenor.googleapis.com",
+              "tenor.com",
+              "www.gstatic.com",
+              "fonts.gstatic.com",
+              "dl.google.com",
+              "inputtools.google.com",
+              "suggestqueries.google.com"
+            ],
+            "invert": true
+          }
+        ],
+        "action": "reject"
+      },
+      {
         "package_name": [
           "app.morphe.manager",
           "com.android.chrome",
@@ -39,6 +138,7 @@
       },
       {
         "package_name": [
+          "com.v2ray.ang",
           "net.darktunnel.app"
         ],
         "action": "route",
@@ -104,6 +204,105 @@
         "action": "hijack-dns"
       },
       {
+        "domain_suffix": [
+          "play.googleapis.com",
+          "play-fe.googleapis.com",
+          "play-lh.googleusercontent.com",
+          "firebaselogging.googleapis.com",
+          "firebaselogging-pa.googleapis.com",
+          "firebaseinstallations.googleapis.com",
+          "crashlyticsreports-pa.googleapis.com",
+          "telemetry.googleapis.com",
+          "clientmetrics-pa.googleapis.com",
+          "safebrowsing.googleapis.com",
+          "google-analytics.com",
+          "analytics.google.com",
+          "googletagmanager.com",
+          "googlesyndication.com",
+          "googleadservices.com",
+          "adservice.google.com",
+          "doubleclick.net",
+          "app-measurement.com",
+          "metrics.gstatic.com",
+          "connectivitycheck.gstatic.com",
+          "mtalk.google.com",
+          "android.clients.google.com",
+          "gvt1.com",
+          "gvt2.com",
+          "clientservices.googleapis.com",
+          "optimizationguide-pa.googleapis.com",
+          "update.googleapis.com",
+          "appsflyer.com",
+          "adjust.com",
+          "branch.io",
+          "applovin.com",
+          "unityads.unity3d.com",
+          "vungle.com",
+          "mbridge.com",
+          "pangle-global.com",
+          "analytics.tiktok.com",
+          "ads.tiktok.com",
+          "log-va.tiktokv.com",
+          "mon-va.tiktokv.com",
+          "log16-normal-useast1a.tiktokv.com",
+          "dit.whatsapp.net",
+          "sentry.io",
+          "bugsnag.com"
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "package_name": [
+              "com.apkpure.aegon"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "apkpure.com",
+              "apkpure.net",
+              "apkpure.org",
+              "winudf.com",
+              "cdnpure.com",
+              "pureapk.com"
+            ],
+            "invert": true
+          }
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "package_name": [
+              "com.google.android.inputmethod.latin"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "speech.googleapis.com",
+              "speechs3proto2-pa.googleapis.com",
+              "translate.googleapis.com",
+              "translate.google.com",
+              "tenor.googleapis.com",
+              "tenor.com",
+              "www.gstatic.com",
+              "fonts.gstatic.com",
+              "dl.google.com",
+              "inputtools.google.com",
+              "suggestqueries.google.com"
+            ],
+            "invert": true
+          }
+        ],
+        "action": "reject"
+      },
+      {
         "package_name": [
           "app.morphe.manager",
           "com.android.chrome",
@@ -124,6 +323,7 @@
       },
       {
         "package_name": [
+          "com.v2ray.ang",
           "net.darktunnel.app"
         ],
         "outbound": "direct"
@@ -134,5 +334,10 @@
     ],
     "default_domain_resolver": "dns-direct",
     "auto_detect_interface": true
+  },
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090"
+    }
   }
 }

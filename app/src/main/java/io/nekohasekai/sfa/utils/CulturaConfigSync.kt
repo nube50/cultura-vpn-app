@@ -32,6 +32,9 @@ object CulturaConfigSync {
         return trimmed.isEmpty() || trimmed == "{}"
     }
 
+    private fun isPlaceholderTemplate(text: String?): Boolean =
+        isEffectivelyEmpty(text) || (text?.contains("\"YOUR_UUID\"") == true)
+
     private fun canWriteExternal(externalFile: File): Boolean {
         val parent = externalFile.parentFile ?: return false
         if (!parent.exists()) {
@@ -65,7 +68,7 @@ object CulturaConfigSync {
         val fallbackText = fallbackProfileFile
             ?.takeIf { it.exists() && it.canRead() }
             ?.let { runCatching { it.readText() }.getOrNull() }
-            ?.takeIf { !isEffectivelyEmpty(it) }
+            ?.takeIf { !isPlaceholderTemplate(it) }
 
         val content = fallbackText ?: readDefaultTemplate(context)
         externalFile.writeText(content)
@@ -114,9 +117,14 @@ object CulturaConfigSync {
                 return externalText
             }
             if (internalText != externalText) {
-                val externalTime = externalFile.lastModified()
-                val internalTime = profileFile.lastModified()
-                return if (externalTime > internalTime) {
+                val internalIsPlaceholder = isPlaceholderTemplate(internalText)
+                val externalIsPlaceholder = isPlaceholderTemplate(externalText)
+                val shouldPullExternal = when {
+                    internalIsPlaceholder && !externalIsPlaceholder -> true
+                    !internalIsPlaceholder && externalIsPlaceholder -> false
+                    else -> externalFile.lastModified() > profileFile.lastModified()
+                }
+                return if (shouldPullExternal) {
                     profileFile.writeText(externalText)
                     alignInternalToExternalTimestamp(externalFile, profileFile)
                     Log.i(TAG, "Synced external cultura-route.json -> internal profile '$profileName'")
@@ -156,6 +164,13 @@ object CulturaConfigSync {
             if (!canWriteExternal(externalFile)) {
                 return@runCatching false
             }
+            if (isPlaceholderTemplate(content) && externalFile.exists() && externalFile.canRead()) {
+                val existingExternal = runCatching { externalFile.readText() }.getOrNull()
+                if (!isPlaceholderTemplate(existingExternal)) {
+                    Log.w(TAG, "Skipped overwriting real external config with placeholder template")
+                    return@runCatching false
+                }
+            }
             externalFile.writeText(content)
             if (profileFile != null && profileFile.exists()) {
                 alignInternalToExternalTimestamp(externalFile, profileFile)
@@ -181,6 +196,13 @@ object CulturaConfigSync {
     suspend fun syncExternalToActiveCulturaProfile(content: String): Boolean = runCatching {
         val profile = findActiveCulturaProfile() ?: return@runCatching false
         val profileFile = File(profile.typed.path)
+        if (isPlaceholderTemplate(content) && profileFile.exists() && profileFile.canRead()) {
+            val existingInternal = runCatching { profileFile.readText() }.getOrNull()
+            if (!isPlaceholderTemplate(existingInternal)) {
+                Log.w(TAG, "Skipped overwriting real internal profile '${profile.name}' with placeholder template")
+                return@runCatching false
+            }
+        }
         profileFile.parentFile?.mkdirs()
         profileFile.writeText(content)
         val externalFile = externalConfigFile()
