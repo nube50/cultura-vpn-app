@@ -19,10 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -143,7 +140,7 @@ fun VlessProvidersScreen(
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
     ) {
-        Icon(Add, contentDescription = stringResource(R.string.content_description_add))
+        Text(text = stringResource(R.string.add_profile))
     }
 }
 
@@ -177,11 +174,11 @@ fun ProviderCard(
                 )
             }
             Row {
-                IconButton(onClick = onEdit) {
-                    Icon(Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = onEdit) {
+                    Text(text = stringResource(R.string.edit))
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onDelete) {
+                    Text(text = stringResource(R.string.dialog_delete))
                 }
             }
         }

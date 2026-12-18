@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -497,10 +496,16 @@ fun NewProfileScreen(
                     value = providerDisplayName,
                     onValueChange = {},
                     label = { Text(text = stringResource(R.string.label_vless_provider)) },
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable { providerMenuOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
                     readOnly = true,
+                    enabled = false,
                 )
+                OutlinedButton(
+                    onClick = { providerMenuOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.button_select_vless_provider))
+                }
                 DropdownMenu(
                     expanded = providerMenuOpen,
                     onDismissRequest = { providerMenuOpen = false },
