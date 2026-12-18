@@ -495,17 +495,10 @@ fun NewProfileScreen(
                 OutlinedTextField(
                     value = providerDisplayName,
                     onValueChange = {},
-                    label = { Text(stringResource(R.string.label_vless_provider)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(text = stringResource(R.string.label_vless_provider)) },
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable { providerMenuOpen = true },
                     readOnly = true,
-                    trailingIcon = {
-                        IconButton(onClick = { providerMenuOpen = true }) {
-                            Icon(
-                                imageVector = Icons.Default.ExpandMore,
-                                contentDescription = stringResource(R.string.content_description_more),
-                            )
-                        }
-                    },
                 )
                 DropdownMenu(
                     expanded = providerMenuOpen,
