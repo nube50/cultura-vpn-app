@@ -501,8 +501,8 @@ fun NewProfileScreen(
                     trailingIcon = {
                         IconButton(onClick = { providerMenuOpen = true }) {
                             Icon(
-                                imageVector = Icons.Default.DropDownArrow,
-                                contentDescription = null,
+                                imageVector = Icons.Default.ExpandMore,
+                                contentDescription = stringResource(R.string.content_description_more),
                             )
                         }
                     },
@@ -519,7 +519,7 @@ fun NewProfileScreen(
                             providerMenuOpen = false
                         },
                     ) {
-                        Text(stringResource(R.string.provider_none))
+                        Text(text = stringResource(R.string.provider_none))
                     }
                     providers.forEach { provider ->
                         DropdownMenuItem(
