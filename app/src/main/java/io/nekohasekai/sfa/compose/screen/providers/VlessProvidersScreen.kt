@@ -86,13 +86,6 @@ fun VlessProvidersScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CreateNewFolder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp),
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = stringResource(R.string.title_vless_providers_empty),
                         style = MaterialTheme.typography.bodyMedium,
