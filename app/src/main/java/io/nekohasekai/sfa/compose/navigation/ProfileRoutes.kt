@@ -6,6 +6,7 @@ object ProfileRoutes {
     const val NewProfile = "profile/new"
     const val EditProfile = "profile/edit/{profileId}"
     const val EditProfileBase = "profile/edit"
+    const val Providers = "providers"
 
     fun editProfile(profileId: Long): String = "$EditProfileBase/$profileId"
 }

@@ -6,14 +6,16 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Profile::class, RemoteServer::class],
-    version = 3,
+    entities = [Profile::class, RemoteServer::class, VlessProvider::class],
+    version = 4,
     exportSchema = true,
 )
 abstract class ProfileDatabase : RoomDatabase() {
     abstract fun profileDao(): Profile.Dao
 
     abstract fun remoteServerDao(): RemoteServer.Dao
+
+    abstract fun vlessProviderDao(): VlessProvider.Dao
 
     companion object {
         val MIGRATION_1_2 =
@@ -34,6 +36,31 @@ abstract class ProfileDatabase : RoomDatabase() {
                             "`name` TEXT NOT NULL, " +
                             "`url` TEXT NOT NULL, " +
                             "`secret` TEXT NOT NULL)",
+                    )
+                }
+            }
+
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    database.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `vless_providers` (" +
+                            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`user_order` INTEGER NOT NULL DEFAULT 0, " +
+                            "`name` TEXT NOT NULL, " +
+                            "`tag` TEXT NOT NULL DEFAULT '', " +
+                            "`server` TEXT NOT NULL, " +
+                            "`server_port` INTEGER NOT NULL DEFAULT 443, " +
+                            "`uuid` TEXT NOT NULL, " +
+                            "`sni` TEXT NOT NULL DEFAULT '', " +
+                            "`insecure` INTEGER NOT NULL DEFAULT 1, " +
+                            "`fingerprint` TEXT NOT NULL DEFAULT 'chrome', " +
+                            "`transport_type` TEXT NOT NULL DEFAULT 'ws', " +
+                            "`transport_path` TEXT NOT NULL DEFAULT '/', " +
+                            "`transport_host` TEXT NOT NULL DEFAULT '', " +
+                            "`flow` TEXT NOT NULL DEFAULT '', " +
+                            "`security` TEXT NOT NULL DEFAULT 'reality', " +
+                            "`is_active` INTEGER NOT NULL DEFAULT 1)",
                     )
                 }
             }

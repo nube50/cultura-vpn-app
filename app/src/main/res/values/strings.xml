@@ -755,4 +755,34 @@
     <string name="endpoint_browser_navigation_failed">Browser navigation failed: %1$s</string>
     <string name="endpoint_browser_too_many_windows">The authentication page opened too many browser windows.</string>
     <string name="endpoint_browser_profile_unavailable">Browser authentication is unavailable on this device.</string>
+
+    <!-- VLESS Providers -->
+    <string name="title_vless_providers">Proveedores VLESS</string>
+    <string name="title_vless_providers_empty">No hay proveedores VLESS configurados</string>
+    <string name="provider_add_title">Agregar proveedor</string>
+    <string name="provider_edit_title">Editar proveedor</string>
+    <string name="provider_active">Activo</string>
+    <string name="provider_inactive">Inactivo</string>
+    <string name="label_provider_name">Nombre</string>
+    <string name="label_provider_tag">Tag</string>
+    <string name="hint_provider_tag">Identificador para enrutamiento por app</string>
+    <string name="label_server">Servidor</string>
+    <string name="label_port">Puerto</string>
+    <string name="label_uuid">UUID</string>
+    <string name="label_sni">SNI</string>
+    <string name="label_fingerprint">Fingerprint</string>
+    <string name="label_transport_type">Transporte</string>
+    <string name="label_transport_path">Ruta</string>
+    <string name="label_transport_host">Host</string>
+    <string name="label_flow">Flow</string>
+    <string name="label_security">Seguridad</string>
+    <string name="label_active">Activo</string>
+    <string name="content_description_add">Agregar</string>
+    <string name="dialog_save">Guardar</string>
+    <string name="dialog_delete">Eliminar</string>
+
+    <!-- VLESS Provider Selector (New Profile) -->
+    <string name="label_vless_provider">Proveedor VLESS</string>
+    <string name="provider_none">Ninguno</string>
+    <string name="provider_selected">Seleccionado</string>
 </resources>

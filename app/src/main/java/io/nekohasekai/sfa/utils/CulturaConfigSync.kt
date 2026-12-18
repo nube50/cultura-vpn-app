@@ -6,8 +6,13 @@ import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
 import io.nekohasekai.sfa.database.Settings
 import io.nekohasekai.sfa.database.TypedProfile
+import io.nekohasekai.sfa.database.VlessProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 object CulturaConfigSync {
@@ -272,5 +277,176 @@ object CulturaConfigSync {
         }.getOrNull()?.takeIf { !isEffectivelyEmpty(it) }
 
         return externalText ?: readDefaultTemplate(context)
+    }
+
+    private val REJECT_DOMAINS = listOf(
+        "play.googleapis.com",
+        "play-fe.googleapis.com",
+        "play-lh.googleusercontent.com",
+        "firebaselogging.googleapis.com",
+        "firebaselogging-pa.googleapis.com",
+        "firebaseinstallations.googleapis.com",
+        "crashlyticsreports-pa.googleapis.com",
+        "telemetry.googleapis.com",
+        "clientmetrics-pa.googleapis.com",
+        "safebrowsing.googleapis.com",
+        "google-analytics.com",
+        "analytics.google.com",
+        "googletagmanager.com",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "doubleclick.net",
+        "app-measurement.com",
+        "metrics.gstatic.com",
+        "connectivitycheck.gstatic.com",
+        "mtalk.google.com",
+        "android.clients.google.com",
+        "gvt1.com",
+        "gvt2.com",
+        "clientservices.googleapis.com",
+        "optimizationguide-pa.googleapis.com",
+        "update.googleapis.com",
+        "appsflyer.com",
+        "adjust.com",
+        "branch.io",
+        "applovin.com",
+        "unityads.unity3d.com",
+        "vungle.com",
+        "mbridge.com",
+        "pangle-global.com",
+        "analytics.tiktok.com",
+        "ads.tiktok.com",
+        "log-va.tiktokv.com",
+        "mon-va.tiktokv.com",
+        "log16-normal-useast1a.tiktokv.com",
+        "dit.whatsapp.net",
+        "sentry.io",
+        "bugsnag.com"
+    )
+
+    /**
+     * Builds a cultura-route.json with one VLESS outbound per active provider plus a `direct`
+     * outbound. Route rules reject known telemetry/ad domains and route remaining traffic to the
+     * selected provider's outbound (falling back to the first active provider, then `direct`).
+     *
+     * Note: [VlessProvider] does not store per-provider package names, so real per-app
+     * `package_name` routing rules cannot be derived here; outbound selection is done by the
+     * default route rule instead.
+     */
+    fun buildCulturaRouteJson(providers: List<VlessProvider>, selectedProviderId: Long?): String {
+        val json = Json { prettyPrint = true }
+
+        val defaultTag = providers.firstOrNull { it.id == selectedProviderId }
+            ?.takeIf { it.tag.isNotBlank() }?.tag
+            ?: providers.firstOrNull { it.tag.isNotBlank() }?.tag
+            ?: if (providers.isNotEmpty()) "proxy" else "direct"
+
+        return json.encodeToString(json.buildJsonObject {
+            put("log", jsonObject {
+                put("level", "warn")
+                put("timestamp", true)
+            })
+
+            put("dns", jsonObject {
+                put("servers", jsonArray {
+                    add(jsonObject {
+                        put("tag", "dns-proxy")
+                        put("type", "https")
+                        put("server", "1.1.1.1")
+                        put("detour", "proxy")
+                    })
+                    add(jsonObject {
+                        put("tag", "dns-direct")
+                        put("type", "local")
+                    })
+                })
+                put("rules", jsonArray {
+                    add(jsonObject {
+                        put("domain_suffix", json.encodeToJsonElement(REJECT_DOMAINS))
+                        put("action", "reject")
+                    })
+                })
+                put("strategy", "ipv4_only")
+            })
+
+            put("inbounds", jsonArray {
+                add(jsonObject {
+                    put("type", "tun")
+                    put("tag", "tun-in")
+                    put("address", json.encodeToJsonElement(listOf("172.19.0.1/30")))
+                    put("auto_route", true)
+                    put("strict_route", true)
+                })
+            })
+
+            put("outbounds", jsonArray {
+                providers.forEachIndexed { index, p ->
+                    val tag = if (p.tag.isNotBlank()) p.tag else "proxy${if (index == 0) "" else index + 1}"
+                    add(jsonObject {
+                        put("type", "vless")
+                        put("tag", tag)
+                        put("server", p.server)
+                        put("server_port", p.serverPort)
+                        put("uuid", p.uuid)
+                        put("connect_timeout", "8s")
+                        put("tcp_keep_alive", "30s")
+                        put("tcp_keep_alive_interval", "15s")
+                        put("tls", jsonObject {
+                            put("enabled", true)
+                            put("server_name", p.sni)
+                            put("insecure", p.insecure)
+                            put("utls", jsonObject {
+                                put("enabled", true)
+                                put("fingerprint", p.fingerprint)
+                            })
+                        })
+                        put("transport", jsonObject {
+                            put("type", p.transportType)
+                            put("path", p.transportPath)
+                            val headers = jsonObject {
+                                if (p.transportHost.isNotBlank()) {
+                                    put("Host", p.transportHost)
+                                }
+                            }
+                            put("headers", headers)
+                        })
+                    })
+                }
+                add(jsonObject {
+                    put("type", "direct")
+                    put("tag", "direct")
+                })
+            })
+
+            put("route", jsonObject {
+                put("rules", jsonArray {
+                    add(jsonObject {
+                        put("inbound", "tun-in")
+                        put("action", "sniff")
+                    })
+                    add(jsonObject {
+                        put("protocol", "dns")
+                        put("action", "hijack-dns")
+                    })
+                    add(jsonObject {
+                        put("domain_suffix", json.encodeToJsonElement(REJECT_DOMAINS))
+                        put("action", "reject")
+                    })
+                    add(jsonObject {
+                        put("action", "route")
+                        put("outbound", defaultTag)
+                    })
+                })
+                put("default_domain_resolver", "dns-direct")
+                put("auto_detect_interface", true)
+            })
+
+            put("experimental", jsonObject {
+                put("clash_api", jsonObject {
+                    put("external_controller", "127.0.0.1:9090")
+                })
+            })
+        })
     }
 }

@@ -26,6 +26,7 @@ import io.nekohasekai.sfa.compose.screen.log.LogViewModel
 import io.nekohasekai.sfa.compose.screen.privilegesettings.PrivilegeSettingsManageScreen
 import io.nekohasekai.sfa.compose.screen.profile.EditProfileRoute
 import io.nekohasekai.sfa.compose.screen.profileoverride.PerAppProxyScreen
+import io.nekohasekai.sfa.compose.screen.providers.VlessProvidersScreen
 import io.nekohasekai.sfa.compose.screen.settings.AppSettingsScreen
 import io.nekohasekai.sfa.compose.screen.settings.CoreSettingsScreen
 import io.nekohasekai.sfa.compose.screen.settings.EditRemoteServerScreen
@@ -212,6 +213,12 @@ fun NavHost(
                         }
                     }
                 },
+            )
+        }
+
+        composable(ProfileRoutes.Providers) {
+            VlessProvidersScreen(
+                onNavigateBack = { navController.navigateUp() },
             )
         }
 

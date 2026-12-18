@@ -48,6 +48,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +68,7 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.base.SelectableMessageDialog
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
+import io.nekohasekai.sfa.database.VlessProvider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +81,7 @@ fun NewProfileScreen(
     viewModel: NewProfileViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val providers by viewModel.providers.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(importName, importUrl, qrsData) {
@@ -86,6 +90,11 @@ fun NewProfileScreen(
         } else {
             viewModel.initializeFromQRImport(importName, importUrl)
         }
+    }
+
+    // Load VLESS providers for the selector
+    LaunchedEffect(Unit) {
+        viewModel.loadProviders()
     }
 
     // File picker launcher
@@ -106,6 +115,20 @@ fun NewProfileScreen(
 
     // Error dialog state
     var showErrorDialog by remember { mutableStateOf(false) }
+
+    // VLESS provider selection state
+    var providerMenuOpen by remember { mutableStateOf(false) }
+    var localSelectedProviderId by remember { mutableStateOf(viewModel.selectedProviderId) }
+    var localSelectedProviderName by remember { mutableStateOf(viewModel.selectedProviderName) }
+
+    LaunchedEffect(viewModel.selectedProviderId, viewModel.selectedProviderName) {
+        localSelectedProviderId = viewModel.selectedProviderId
+        localSelectedProviderName = viewModel.selectedProviderName
+    }
+
+    val providerDisplayName =
+        if (localSelectedProviderId == null) stringResource(R.string.provider_none)
+        else localSelectedProviderName
 
     // Handle success
     LaunchedEffect(uiState.isSuccess, uiState.createdProfile) {
@@ -454,6 +477,60 @@ fun NewProfileScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // VLESS Provider Selection
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.label_vless_provider),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = providerDisplayName,
+                    onValueChange = {},
+                    label = { Text(stringResource(R.string.label_vless_provider)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = true,
+                    trailingIcon = {
+                        IconButton(onClick = { providerMenuOpen = true }) {
+                            Icon(
+                                imageVector = Icons.Default.DropDownArrow,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                )
+                DropdownMenu(
+                    expanded = providerMenuOpen,
+                    onDismissRequest = { providerMenuOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        onClick = {
+                            localSelectedProviderId = null
+                            localSelectedProviderName = ""
+                            viewModel.selectProvider(null, "")
+                            providerMenuOpen = false
+                        },
+                    ) {
+                        Text(stringResource(R.string.provider_none))
+                    }
+                    providers.forEach { provider ->
+                        DropdownMenuItem(
+                            onClick = {
+                                localSelectedProviderId = provider.id
+                                localSelectedProviderName = provider.name
+                                viewModel.selectProvider(provider.id, provider.name)
+                                providerMenuOpen = false
+                            },
+                        ) {
+                            Text(text = provider.name)
                         }
                     }
                 }

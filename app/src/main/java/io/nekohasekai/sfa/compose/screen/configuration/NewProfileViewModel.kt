@@ -10,6 +10,8 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
 import io.nekohasekai.sfa.database.TypedProfile
+import io.nekohasekai.sfa.database.VlessProvider
+import io.nekohasekai.sfa.database.VlessProviderManager
 import io.nekohasekai.sfa.utils.CulturaConfigSync
 import io.nekohasekai.sfa.utils.HTTPClient
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,24 @@ enum class ProfileSource {
 class NewProfileViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(NewProfileUiState())
     val uiState: StateFlow<NewProfileUiState> = _uiState.asStateFlow()
+
+    // VLESS provider selection for new profiles
+    private val _providers = MutableStateFlow(emptyList<VlessProvider>())
+    val providers: StateFlow<List<VlessProvider>> = _providers.asStateFlow()
+
+    var selectedProviderId: Long? = null
+    var selectedProviderName: String = ""
+
+    fun loadProviders() {
+        viewModelScope.launch {
+            _providers.value = withContext(Dispatchers.IO) { VlessProviderManager.listActive() }
+        }
+    }
+
+    fun selectProvider(id: Long?, name: String) {
+        selectedProviderId = id
+        selectedProviderName = name ?: ""
+    }
 
     fun initializeFromQRImport(name: String?, url: String?) {
         if (name != null && url != null) {
@@ -245,7 +265,15 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
             when (state.profileSource) {
                 ProfileSource.CreateNew -> {
                     if (CulturaConfigSync.isCulturaProfile(state.name)) {
-                        CulturaConfigSync.getInitialContentForNewCulturaProfile(context)
+                        val activeProviders = VlessProviderManager.listActive()
+                        if (activeProviders.isNotEmpty()) {
+                            CulturaConfigSync.buildCulturaRouteJson(
+                                activeProviders,
+                                selectedProviderId,
+                            )
+                        } else {
+                            CulturaConfigSync.getInitialContentForNewCulturaProfile(context)
+                        }
                     } else {
                         "{}"
                     }
@@ -279,6 +307,7 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         configFile.writeText(configContent)
         if (CulturaConfigSync.isCulturaProfile(state.name)) {
             CulturaConfigSync.ensureExternalConfigExists(context, configFile)
+            CulturaConfigSync.writeToExternalIfCultura(state.name, configContent, configFile)
         }
 
         // Create profile in database and select it
